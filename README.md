@@ -1,10 +1,52 @@
-# Evaluating EVEE on diabetes-related genes
+# Sequence-embedding baseline for diabetes-related gene variants
 
-## Question
+## What this repository is for
 
-Can EVEE distinguish harmful (pathogenic) from harmless (benign) variants across genes involved in insulin production and blood-sugar control, and does its performance differ between **missense** and **splice-site** variants?
+This repository builds and evaluates a **simple first prediction model** for
+genetic variants in diabetes-related genes. The completed first experiment
+focuses on **HNF1A** and asks:
 
-We focus on five genes:
+> Can a simple classifier distinguish known pathogenic from known benign HNF1A
+> variants using EVO2 DNA-sequence embeddings?
+
+This is a **variant-pathogenicity** task, not a diabetes diagnosis model. It
+does not predict whether a person has diabetes or will develop diabetes.
+
+The model takes a short DNA sequence around a variant, turns it into an EVO2
+embedding, and uses cosine-similarity k-nearest neighbors (kNN) to compare it
+with known HNF1A variants.
+
+## Current result
+
+The first HNF1A experiment evaluated 214 usable variants with five-fold
+stratified cross-validation. The best tested setting was `k = 1`:
+
+| Metric | Result |
+| --- | ---: |
+| Accuracy | 0.888 |
+| Balanced accuracy | 0.760 |
+| MCC | 0.549 |
+| Sensitivity | 0.945 |
+| Specificity | 0.576 |
+
+These are initial baseline results, not clinical predictions. The model is
+better at recognizing pathogenic variants than benign variants because the
+dataset contains many more pathogenic labels. See
+[`INITIAL_MODEL_REPORT.md`](INITIAL_MODEL_REPORT.md) for the full result and
+its limitations.
+
+## How this relates to EVEE
+
+This kNN model is a transparent baseline, not a replacement for EVEE. It asks
+whether a variant resembles labeled HNF1A variants in EVO2 embedding space.
+EVEE predictions are not yet stored in this repository. The next comparison
+question is: **on the same HNF1A variants, does EVEE distinguish pathogenic
+from benign variants better than this simple baseline?**
+
+## Full benchmark context
+
+The full ClinVar benchmark includes five genes involved in insulin production
+and blood-sugar control:
 
 | Gene   | Role                                               | Associated conditions                      |
 | ------ | -------------------------------------------------- | ------------------------------------------ |
@@ -14,8 +56,6 @@ We focus on five genes:
 | KCNJ11 | Subunit of the beta-cell K-ATP channel (Kir6.2)    | Neonatal diabetes, hyperinsulinism         |
 | ABCC8  | Subunit of the beta-cell K-ATP channel (SUR1)      | Neonatal diabetes, hyperinsulinism         |
 
-EVEE is _[one-line description of EVEE and what it predicts]_.
-
 ## Why this matters
 
 - **Variant interpretation affects treatment.** In monogenic diabetes the specific gene and variant often change management. For example, GCK-MODY usually needs no medication, HNF1A- and HNF4A-MODY typically respond well to sulfonylureas, and many people with K-ATP channel neonatal diabetes (KCNJ11, ABCC8) can switch from insulin to sulfonylureas. A correct pathogenic/benign call can therefore avoid misdiagnosis and unnecessary treatment.
@@ -23,20 +63,25 @@ EVEE is _[one-line description of EVEE and what it predicts]_.
 - **Missense and splice-site variants act through different mechanisms.** Missense variants change a single amino acid. Canonical splice-site variants disrupt transcript processing, and their effect is not always visible at the protein level. Predictors may therefore perform differently on the two classes.
 - **The genes cover different disease mechanisms.** GCK, HNF1A, and HNF4A cause diabetes through loss of function, while KCNJ11 and ABCC8 can cause either diabetes (gain of function) or hyperinsulinism (loss of function). This lets us check whether performance holds across genes and mechanisms.
 
-## Project plan
+## Project status and next steps
 
-1. **Build a labeled benchmark from ClinVar** (done; see below).
-2. **Score every variant with EVEE**, including the VUS.
-3. **Evaluate performance** overall, per gene, and stratified by variant type, ClinVar evidence level, protein domain, and conservation.
-4. **Compare predictions for uncertain variants** with the pathogenic and benign groups.
-5. **Build a disease-specific model that works across the whole gene set**, validated by leave-one-gene-out (train on four genes, test on the fifth) to check that it generalizes across the pathway.
+1. **Build a labeled five-gene ClinVar benchmark** — complete.
+2. **Create an HNF1A-only dataset** — complete. HNF1A was selected because it
+   has the most benign examples of any one gene in the benchmark (33), which
+   makes pathogenic-versus-benign evaluation more informative.
+3. **Embed HNF1A sequences with EVO2 and evaluate cosine kNN** — complete.
+   The selected initial model is `k = 1`.
+4. **Obtain EVEE scores for the same HNF1A variants and compare methods** —
+   next step.
+5. **Expand or test generalization across genes** — future work, after the
+   single-gene baseline and EVEE comparison are understood.
 
 ## Dataset
 
-Variants for GCK, HNF1A, HNF4A, KCNJ11, and ABCC8 were downloaded from ClinVar (download date: `YYYY-MM-DD`) and filtered with `prepare_evee_dataset.py`:
+Variants for GCK, HNF1A, HNF4A, KCNJ11, and ABCC8 were downloaded from ClinVar (download date: `YYYY-MM-DD`) and filtered with `prepare_evee_data.py`:
 
 ```bash
-python3 prepare_evee_dataset.py raw/
+python3 prepare_evee_data.py raw/
 ```
 
 ### Filtering criteria
@@ -112,7 +157,7 @@ ABCC8 contributes the most VUS (680 missense), followed by HNF1A (345) and GCK (
 | 3 stars (expert panel)                      | 513        | 43     | 556   | Yes           |
 | 4 stars (practice guideline)                | 0          | 0      | 0     | Yes           |
 
-### What the results mean for the analysis
+### What the results mean for the future five-gene analysis
 
 - **The missense comparison is well supported.** With 791 pathogenic and 81 benign variants, pooled AUROC and AUPRC are meaningful. Per-gene estimates are less certain: only HNF1A has at least 30 benign missense variants, so report per-gene confidence intervals (bootstrap).
 - **The splice-site comparison cannot measure discrimination.** Only 2 of 208 splice-site variants are benign, so specificity, AUROC, and AUPRC are not estimable. We can report how often EVEE flags the 206 pathogenic splice-site variants (sensitivity), but a fair "missense vs. splice-site" comparison needs benign splice controls from another source, such as common gnomAD variants near splice sites, which would be a different (near-splice) set and must be labeled as such.
@@ -120,7 +165,7 @@ ABCC8 contributes the most VUS (680 missense), followed by HNF1A (345) and GCK (
 - **Half of the labels come from expert panels.** 556 of 1,080 benchmark variants (51%) have 3-star review. Expert classifications can themselves rely on computational predictors, so check whether EVEE's training data overlaps with ClinVar, and compare 3-star results against lower review levels.
 - **Positions are ready for domain and conservation joins.** Protein position was parsed for 871 of 872 benchmark missense variants, and none carry a splice-region consequence, so no splice-region sensitivity analysis is needed.
 
-### Limitations
+### Limitations of the full benchmark
 
 - **Few benign variants.** There are 83 in total (81 missense), which limits per-gene analysis and any model trained on this data. Validate by holding out whole genes or protein regions, not random variants, because variants cluster within the same domains.
 - **Disease mechanism differs by gene.** GCK, HNF1A, and HNF4A cause MODY, while ABCC8 and KCNJ11 cause both neonatal diabetes and hyperinsulinism. A pathogenic label therefore means different things across genes, so report per-gene results as well as pooled ones.
@@ -142,3 +187,89 @@ Written to `data/` by default (change with `--outdir`).
 | `evee_excluded.csv`                      | Records left out of the benchmark, with reasons                                                                                |
 | `evee_summary.csv`                       | Benchmark counts by gene, variant type, and target                                                                             |
 | `evee_overview.md` / `evee_overview.png` | Results overview and figure                                                                                                    |
+
+### HNF1A first-model files
+
+| File | Contents |
+| --- | --- |
+| `hnf1a_dataset.csv` | Reproducible HNF1A-only labeled subset: 217 variants (184 pathogenic, 33 benign) |
+| `hnf1a_sequences.csv` | Generated alternate-allele DNA windows; 214 usable rows after excluding unsupported/missing coordinates |
+| `hnf1a_evo2_embeddings.npz` | EVO2's 4,096-value embedding matrix for the 214 usable sequences |
+| `hnf1a_embedding_metadata.csv` | Metadata rows aligned with the embedding matrix |
+| `hnf1a_knn_cosine_results.json` | Five-fold cross-validation metrics for the kNN model |
+
+## Reproducing the HNF1A EVO2-kNN model
+
+The first model focuses on **HNF1A**. Although GCK has more total variants,
+HNF1A has the most benign examples of any one gene in this benchmark (33).
+That makes it the most useful single-gene starting point for learning the
+pathogenic-versus-benign distinction.
+
+The pipeline is reproducible. Re-create the HNF1A subset from the complete
+benchmark first:
+
+```bash
+python3 prepare_hnf1a_model_data.py
+```
+
+The HNF1A benchmark CSV contains rsIDs and genomic coordinates, but not DNA strings.
+The three scripts below make a 513-base GRCh38 genomic window centered on each
+alternate allele, request an EVO2 embedding for that sequence, and evaluate a
+binary pathogenic (`1`) / benign (`0`) cosine-similarity kNN classifier.
+
+Install the small dependency set once:
+
+```bash
+python3 -m pip install -r requirements.txt
+```
+
+First, use a small, balanced classifier smoke test. It fetches the GRCh38
+reference base sequence from NCBI using the `Canonical SPDI` accession/position
+and verifies that the reference allele agrees before substituting the alternate
+allele:
+
+```bash
+python3 build_variant_sequences.py --samples-per-class 3
+```
+
+If your campus network produces an untrusted-certificate error for NCBI, and
+you have explicitly accepted the risk for this public reference-sequence
+download, add `--insecure`. This bypass is off by default:
+
+```bash
+python3 build_variant_sequences.py --samples-per-class 3 --insecure
+```
+
+Then create the full sequence input (NCBI requests are throttled by default):
+
+```bash
+python3 build_variant_sequences.py
+```
+
+Keep the EVO2 bearer token out of source files and shell history. Export it in
+the current shell, then embed all usable HNF1A sequences:
+
+```bash
+export EVO2_API_TOKEN='your-token-here'
+python3 embed_evo2.py
+```
+
+The embedding step writes a compressed matrix (`data/hnf1a_evo2_embeddings.npz`) and
+matching metadata (`data/hnf1a_embedding_metadata.csv`). Rows with a sequence
+fetch failure are excluded, so those two files always remain aligned.
+
+Evaluate several `k` values with five-fold stratified cross-validation:
+
+```bash
+python3 knn_cosine.py --k 1 3 5 7 11
+```
+
+Metrics are written to `data/hnf1a_knn_cosine_results.json`. Because the benchmark is
+strongly pathogenic-heavy, select models primarily by balanced accuracy and MCC
+rather than ordinary accuracy. The selected initial configuration is `k = 1`.
+Generated sequences, embeddings, results, and the optional `.env` secret file
+are ignored by Git. The embedding script saves progress after each successful
+batch, so rerunning it resumes after an API failure.
+
+`--leave-one-gene-out` is reserved for a future multi-gene experiment and does
+not apply to the HNF1A-only model.

@@ -1,0 +1,9 @@
+# Generated sequence, embedding, and model outputs
+data/*_sequences.csv
+data/*_evo2_embeddings.npz
+data/*_embedding_metadata.csv
+data/*_knn_cosine_results.json
+data/*.partial.*
+
+# Secrets
+.env
