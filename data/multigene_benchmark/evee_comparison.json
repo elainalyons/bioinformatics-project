@@ -1,0 +1,77 @@
+{
+  "n_evee_scored": 1004,
+  "evee": {
+    "n": 1004,
+    "auroc": 0.9310585922356981,
+    "average_precision": 0.9927144177402097,
+    "binary_at_0_5": {
+      "n": 1004,
+      "tp": 824,
+      "tn": 66,
+      "fp": 12,
+      "fn": 102,
+      "accuracy": 0.8864541832669323,
+      "balanced_accuracy": 0.8680013291244393,
+      "mcc": 0.5278060912842885
+    }
+  },
+  "models": {
+    "knn_cosine": {
+      "n_shared_variants": 1004,
+      "metrics": {
+        "n": 1004,
+        "tp": 844,
+        "tn": 11,
+        "fp": 67,
+        "fn": 82,
+        "accuracy": 0.851593625498008,
+        "balanced_accuracy": 0.5262363626294512,
+        "mcc": 0.04844910430573312
+      },
+      "agreement_with_evee_at_0_5": 0.7679282868525896
+    },
+    "logistic_regression": {
+      "n_shared_variants": 1004,
+      "metrics": {
+        "n": 1004,
+        "tp": 698,
+        "tn": 38,
+        "fp": 40,
+        "fn": 228,
+        "accuracy": 0.7330677290836654,
+        "balanced_accuracy": 0.6204795924018386,
+        "mcc": 0.14615957809427382
+      },
+      "agreement_with_evee_at_0_5": 0.6892430278884463
+    },
+    "neural_network": {
+      "n_shared_variants": 1004,
+      "metrics": {
+        "n": 1004,
+        "tp": 605,
+        "tn": 18,
+        "fp": 60,
+        "fn": 321,
+        "accuracy": 0.6205179282868526,
+        "balanced_accuracy": 0.4420584814753281,
+        "mcc": -0.06559367920855509
+      },
+      "agreement_with_evee_at_0_5": 0.5966135458167331
+    },
+    "random_forest": {
+      "n_shared_variants": 1004,
+      "metrics": {
+        "n": 1004,
+        "tp": 882,
+        "tn": 8,
+        "fp": 70,
+        "fn": 44,
+        "accuracy": 0.8864541832669323,
+        "balanced_accuracy": 0.5275239519299995,
+        "mcc": 0.06649261836059606
+      },
+      "agreement_with_evee_at_0_5": 0.8007968127490039
+    }
+  },
+  "caveat": "This is a ClinVar benchmark comparison, not independent clinical validation; EVEE and the labels may overlap."
+}

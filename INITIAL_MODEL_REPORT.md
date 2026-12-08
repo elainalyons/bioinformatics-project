@@ -105,8 +105,40 @@ source-control file list even though they are present in the `data/` folder.
 
 ## EVEE comparison
 
-This first model does not yet use EVEE scores. Once an EVEE prediction/score
-table is available for the same variants, both EVO2-kNN and EVEE can be
-compared against the same ClinVar `Target` labels. That would answer: "Which
-method better distinguishes known pathogenic from known benign variants in
-these diabetes-related genes?"
+EVEE's public API was queried by ClinVar `VariationID` for the same HNF1A
+variants. It returned a pathogenicity score for 206 of the 214 variants used
+by kNN; the remaining 8 were not found in the current EVEE catalog. Therefore,
+the direct comparison below uses the same 206 variants (175 pathogenic and 31
+benign) for both models.
+
+| Method | Evaluation | Balanced accuracy | MCC |
+| --- | --- | ---: | ---: |
+| EVO2-kNN (`k = 1`) | Five-fold held-out predictions, shared 206 variants | 0.746 | 0.520 |
+| EVEE | Score converted to a binary call at 0.50, same 206 variants | 0.927 | 0.712 |
+
+EVEE's continuous pathogenicity score had an AUROC of 0.970 and average
+precision of 0.995 on the shared set. The models gave the same binary call for
+171 of 206 variants (83.0%) at the 0.50 EVEE threshold.
+
+EVEE describes scores at or above 0.80 as pathogenic-like and scores at or
+below 0.20 as benign-like. Those high-confidence bands covered 160 of 206
+variants (77.7%). On that subset, EVEE had balanced accuracy 0.951 and MCC
+0.822, while kNN had balanced accuracy 0.785 and MCC 0.611 on the identical
+160 variants.
+
+### Important interpretation caveat
+
+This is a **benchmark comparison**, not independent clinical validation.
+EVEE publishes precomputed predictions for ClinVar variants, while the labels
+used here also come from ClinVar. Some label or training-data overlap may exist,
+so this comparison cannot show that EVEE will perform equally well on entirely
+new clinical variants. A stronger future test would use variants added to
+ClinVar after the EVEE release or an independent functional-assay dataset.
+
+The reproducible comparison files are:
+
+- `fetch_evee_scores.py` — retrieves EVEE scores from its public API
+- `compare_evee.py` — joins EVEE scores and held-out kNN predictions by
+  `VariationID` and calculates the comparison metrics
+- `data/hnf1a_evee_vs_knn_comparison.json` — aggregate results
+- `data/hnf1a_evee_vs_knn_rows.csv` — one comparison row per shared variant

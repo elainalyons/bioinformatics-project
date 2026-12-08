@@ -6,11 +6,11 @@ Prepare a ClinVar dataset for evaluating EVEE across diabetes-related genes
 Usage:
     python3 prepare_evee_data.py raw/
     
-    python prepare_evee_dataset.py raw/GCK.tsv raw/HNF1A.tsv raw/HNF4A.tsv \
+    python3 prepare_evee_data.py raw/GCK.tsv raw/HNF1A.tsv raw/HNF4A.tsv \
         raw/KCNJ11.tsv raw/ABCC8.tsv
 
     # Sensitivity analysis with stricter review requirements:
-    python prepare_evee_dataset.py raw/ --min-stars 2 --outdir data_2star
+    python3 prepare_evee_data.py raw/ --min-stars 2 --outdir data_2star
 
 Outputs (written to --outdir, default: data/):
 

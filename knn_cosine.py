@@ -59,6 +59,7 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--leave-one-gene-out", action="store_true")
     parser.add_argument("--output", default="data/hnf1a_knn_cosine_results.json")
+    parser.add_argument("--predictions-output", default="data/hnf1a_knn_oof_predictions.csv", help="per-variant held-out predictions for model comparison")
     args = parser.parse_args()
     x = normalize(np.load(args.embeddings)["embeddings"].astype(np.float32))
     with Path(args.metadata).open(newline="", encoding="utf-8") as handle:
@@ -73,6 +74,7 @@ def main() -> None:
     else:
         test_sets = stratified_folds(y, args.folds, args.seed); split_names = [f"fold_{i + 1}" for i in range(len(test_sets))]
     report: dict[str, object] = {"n_samples": len(rows), "embedding_dimension": int(x.shape[1]), "splits": split_names, "results": {}}
+    prediction_rows: list[dict[str, str | int]] = []
     all_indices = np.arange(len(y))
     for k in args.k:
         predictions = np.empty(len(y), dtype=int)
@@ -82,9 +84,25 @@ def main() -> None:
             predictions[test_indices] = predict(x[train_indices], y[train_indices], x[test_indices], k)
         result = metrics(y, predictions)
         report["results"][str(k)] = result
+        for row, target, predicted in zip(rows, y, predictions):
+            prediction_rows.append({
+                "VariationID": row.get("VariationID", ""),
+                "Gene": row.get("Gene", ""),
+                "SNP": row.get("SNP", ""),
+                "Canonical SPDI": row.get("Canonical SPDI", ""),
+                "Target": int(target),
+                "k": k,
+                "KNN_Prediction": int(predicted),
+            })
         print(f"k={k}: balanced accuracy={result['balanced_accuracy']:.3f}, MCC={result['mcc']:.3f}, accuracy={result['accuracy']:.3f}")
     Path(args.output).write_text(json.dumps(report, indent=2, allow_nan=True) + "\n", encoding="utf-8")
+    with Path(args.predictions_output).open("w", newline="", encoding="utf-8") as handle:
+        fields = ["VariationID", "Gene", "SNP", "Canonical SPDI", "Target", "k", "KNN_Prediction"]
+        writer = csv.DictWriter(handle, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(prediction_rows)
     print(f"Wrote {args.output}")
+    print(f"Wrote held-out predictions to {args.predictions_output}")
 
 
 if __name__ == "__main__":

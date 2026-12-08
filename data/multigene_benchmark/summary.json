@@ -1,0 +1,64 @@
+{
+  "n_variants": 1071,
+  "genes": [
+    "ABCC8",
+    "GCK",
+    "HNF1A",
+    "HNF4A",
+    "KCNJ11"
+  ],
+  "embedding_dimension": 4096,
+  "validation": "nested leave-one-gene-out",
+  "aggregate_metrics": {
+    "knn_cosine": {
+      "n": 1071,
+      "tp": 903,
+      "tn": 13,
+      "fp": 70,
+      "fn": 85,
+      "accuracy": 0.8552754435107376,
+      "balanced_accuracy": 0.5352970586800644,
+      "mcc": 0.06546611561041349,
+      "sensitivity": 0.9139676113360324,
+      "specificity": 0.1566265060240964
+    },
+    "logistic_regression": {
+      "n": 1071,
+      "tp": 751,
+      "tn": 42,
+      "fp": 41,
+      "fn": 237,
+      "accuracy": 0.7404295051353875,
+      "balanced_accuracy": 0.6330727769377104,
+      "mcc": 0.16213323250523295,
+      "sensitivity": 0.7601214574898786,
+      "specificity": 0.5060240963855421
+    },
+    "random_forest": {
+      "n": 1071,
+      "tp": 940,
+      "tn": 8,
+      "fp": 75,
+      "fn": 48,
+      "accuracy": 0.8851540616246498,
+      "balanced_accuracy": 0.5239012731086289,
+      "mcc": 0.057417134422819434,
+      "sensitivity": 0.951417004048583,
+      "specificity": 0.0963855421686747
+    },
+    "neural_network": {
+      "n": 1071,
+      "tp": 653,
+      "tn": 20,
+      "fp": 63,
+      "fn": 335,
+      "accuracy": 0.6283846872082166,
+      "balanced_accuracy": 0.4509475147553778,
+      "mcc": -0.05572343014557247,
+      "sensitivity": 0.6609311740890689,
+      "specificity": 0.24096385542168675
+    }
+  },
+  "best_model": "logistic_regression",
+  "selection_metric": "balanced accuracy; MCC breaks ties"
+}

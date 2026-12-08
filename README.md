@@ -35,13 +35,32 @@ dataset contains many more pathogenic labels. See
 [`INITIAL_MODEL_REPORT.md`](INITIAL_MODEL_REPORT.md) for the full result and
 its limitations.
 
+## Five-gene generalization result
+
+The follow-up experiment trained on four diabetes-related genes and evaluated
+on a completely held-out fifth gene. Across 1,071 usable variants, regularized
+logistic regression was the strongest tested model (balanced accuracy 0.633;
+MCC 0.162). This is much weaker than the HNF1A-only result, suggesting that
+the useful sequence-embedding patterns are partly gene-specific.
+
+EVEE scored 1,004 of those variants and achieved balanced accuracy 0.868 and
+MCC 0.528 at a 0.50 threshold on the shared set. See
+[`MULTIGENE_MODEL_REPORT.md`](MULTIGENE_MODEL_REPORT.md) for the validation
+design, graphs, and the important ClinVar-overlap limitation.
+
 ## How this relates to EVEE
 
 This kNN model is a transparent baseline, not a replacement for EVEE. It asks
 whether a variant resembles labeled HNF1A variants in EVO2 embedding space.
-EVEE predictions are not yet stored in this repository. The next comparison
-question is: **on the same HNF1A variants, does EVEE distinguish pathogenic
-from benign variants better than this simple baseline?**
+EVEE scores were retrieved for 206 of the 214 modeled variants. On that shared
+set, EVEE had balanced accuracy 0.927 and MCC 0.712 at a 0.50 score threshold,
+compared with kNN's balanced accuracy 0.746 and MCC 0.520. EVEE's continuous
+score had AUROC 0.970 on the same variants.
+
+This is a benchmark comparison against ClinVar labels, not independent clinical
+validation: EVEE also provides predictions for ClinVar variants, so possible
+label or training-data overlap must be acknowledged. Details are in
+[`INITIAL_MODEL_REPORT.md`](INITIAL_MODEL_REPORT.md).
 
 ## Full benchmark context
 
@@ -273,3 +292,76 @@ batch, so rerunning it resumes after an API failure.
 
 `--leave-one-gene-out` is reserved for a future multi-gene experiment and does
 not apply to the HNF1A-only model.
+
+## Retrieving EVEE scores for comparison
+
+`fetch_evee_scores.py` queries EVEE's public search API by ClinVar
+`VariationID`, retrieving only the precomputed pathogenicity score needed for
+the same 214 usable HNF1A variants. It does not download EVEE's full dataset.
+
+```bash
+python3 fetch_evee_scores.py
+```
+
+The output is `data/hnf1a_evee_scores.csv`. Scores of 0.80 or higher are
+stored as `pathogenic-like`, scores of 0.20 or lower as `benign-like`, and
+values in between as `uncertain`, following EVEE's published website guidance.
+This comparison is a benchmark comparison against ClinVar labels; it should not
+be described as independent clinical validation without checking for training
+or label overlap.
+
+After generating held-out kNN predictions, compare the two models on their
+shared variants:
+
+```bash
+python3 knn_cosine.py --k 1 3 5 7 11
+python3 compare_evee.py --k 1
+```
+
+The comparison reports EVEE's score discrimination (AUROC and average
+precision), a transparent 0.5 binary-score threshold, EVEE's published
+high-confidence bands (≤0.2 and ≥0.8), and agreement with kNN. It writes
+`data/hnf1a_evee_vs_knn_comparison.json` plus a per-variant comparison CSV.
+
+## Five-gene cross-gene benchmark
+
+The next experiment expands from HNF1A to all five genes. It tests whether a
+model trained on four genes can predict a completely held-out fifth gene. This
+is intentionally harder than random cross-validation and avoids letting
+variants from the same gene appear in both training and test data.
+
+`multigene_benchmark.py` uses nested leave-one-gene-out validation: model
+settings are selected only within the four training genes, then evaluated once
+on the held-out gene. It compares cosine kNN, class-balanced logistic
+regression, class-balanced random forest, and a small regularized neural
+network. Balanced accuracy and MCC—not ordinary accuracy—select the settings.
+
+```bash
+python3 build_variant_sequences.py \
+  --input data/evee_dataset.csv \
+  --output data/multigene_sequences.csv \
+  --bulk-by-accession --insecure
+
+export EVO2_API_TOKEN='your-token-here'
+python3 embed_evo2.py \
+  --input data/multigene_sequences.csv \
+  --output data/multigene_evo2_embeddings.npz \
+  --metadata-output data/multigene_embedding_metadata.csv
+
+python3 multigene_benchmark.py
+
+python3 fetch_evee_scores.py \
+  --input data/multigene_embedding_metadata.csv \
+  --output data/multigene_evee_scores.csv
+
+python3 compare_multigene_evee.py
+
+python3 plot_multigene_results.py
+```
+
+The benchmark writes selected inner-fold settings, per-gene outer-fold results,
+and one held-out prediction per variant and model under
+`data/multigene_benchmark/`. `compare_multigene_evee.py` then compares every
+model with EVEE on exactly the variants scored by both methods.
+`plot_multigene_results.py` writes overall, per-gene, tuning, and EVEE
+comparison charts to `data/multigene_benchmark/figures/`.

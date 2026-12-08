@@ -34,11 +34,11 @@ def extract_embeddings(payload: object) -> list[list[float]]:
     raise ValueError(f"unrecognised embedding response: {str(payload)[:300]}")
 
 
-def request_batch(session: requests.Session, url: str, token: str, sequences: list[str], reverse_complement: bool) -> list[list[float]]:
+def request_batch(session: requests.Session, url: str, token: str, sequences: list[str], reverse_complement: bool, timeout: int) -> list[list[float]]:
     body = {"sequences": sequences, "include_reverse_complement": reverse_complement}
     for attempt in range(5):
         try:
-            response = session.post(url, headers={"Authorization": f"Bearer {token}"}, json=body, timeout=180)
+            response = session.post(url, headers={"Authorization": f"Bearer {token}"}, json=body, timeout=timeout)
             if 400 <= response.status_code < 500:
                 detail = response.text[:500].replace("\n", " ")
                 raise ValueError(f"endpoint rejected the request ({response.status_code}): {detail}")
@@ -59,18 +59,18 @@ def request_batch(session: requests.Session, url: str, token: str, sequences: li
     raise AssertionError("unreachable")
 
 
-def request_with_fallback(session: requests.Session, url: str, token: str, sequences: list[str], reverse_complement: bool, start_index: int) -> list[list[float]]:
+def request_with_fallback(session: requests.Session, url: str, token: str, sequences: list[str], reverse_complement: bool, start_index: int, timeout: int) -> list[list[float]]:
     """Retry a failed batch as smaller batches to identify a server-sensitive input."""
     try:
-        return request_batch(session, url, token, sequences, reverse_complement)
+        return request_batch(session, url, token, sequences, reverse_complement, timeout)
     except RuntimeError as exc:
         if len(sequences) == 1:
             raise RuntimeError(f"EVO2 could not embed input sequence {start_index + 1}: {exc}") from exc
         midpoint = len(sequences) // 2
         print(f"Batch beginning at sequence {start_index + 1} failed; retrying smaller batches.")
         return (
-            request_with_fallback(session, url, token, sequences[:midpoint], reverse_complement, start_index)
-            + request_with_fallback(session, url, token, sequences[midpoint:], reverse_complement, start_index + midpoint)
+            request_with_fallback(session, url, token, sequences[:midpoint], reverse_complement, start_index, timeout)
+            + request_with_fallback(session, url, token, sequences[midpoint:], reverse_complement, start_index + midpoint, timeout)
         )
 
 
@@ -92,11 +92,12 @@ def main() -> None:
     parser.add_argument("--batch-size", type=int, default=4, help="sequences per request (the EVO2 service accepts at most 4)")
     parser.add_argument("--limit", type=int, help="embed only the first N valid sequences")
     parser.add_argument("--url", default=DEFAULT_URL)
+    parser.add_argument("--request-timeout", type=int, default=45, help="seconds before one embedding request is retried")
     parser.add_argument("--reverse-complement", action="store_true")
     parser.add_argument("--no-resume", action="store_true", help="discard any saved partial output and start again")
     args = parser.parse_args()
-    if args.batch_size < 1:
-        parser.error("--batch-size must be positive")
+    if args.batch_size < 1 or args.request_timeout < 1:
+        parser.error("--batch-size and --request-timeout must be positive")
     token = os.environ.get("EVO2_API_TOKEN")
     if not token:
         parser.error("set EVO2_API_TOKEN before running; do not place the token in a file or command history")
@@ -138,7 +139,7 @@ def main() -> None:
     with requests.Session() as session:
         for start in range(completed, len(sequences), args.batch_size):
             batch = sequences[start:start + args.batch_size]
-            vectors.extend(request_with_fallback(session, args.url, token, batch, args.reverse_complement, start))
+            vectors.extend(request_with_fallback(session, args.url, token, batch, args.reverse_complement, start, args.request_timeout))
             save_checkpoint(vectors, rows[:len(vectors)], partial_embeddings, partial_metadata)
             print(f"Embedded {min(start + len(batch), len(sequences))}/{len(sequences)} sequences")
     embeddings = np.asarray(vectors, dtype=np.float32)
